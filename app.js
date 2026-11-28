@@ -262,6 +262,9 @@ function loadTeacherDashboard() {
     renderSubmissionsList();
     renderExamplesList();
     renderMaterialsList();
+    const aiInput = document.getElementById('ai-endpoint');
+    if (aiInput) aiInput.value = getAIEndpoint();
+    updateAIStatus();
 }
 
 function renderTasksList() {
@@ -774,7 +777,110 @@ function saveDraft() {
     alert('草稿已保存！');
 }
 
-function submitWriting() {
+function getAIEndpoint() {
+    return (localStorage.getItem('aiProxyEndpoint') || '').trim();
+}
+
+function saveAIEndpoint() {
+    const val = document.getElementById('ai-endpoint').value.trim();
+    if (val) localStorage.setItem('aiProxyEndpoint', val);
+    else localStorage.removeItem('aiProxyEndpoint');
+    updateAIStatus();
+    alert(val ? 'AI 评分已启用 / AI grading enabled' : '已切换回规则评分 / Reverted to rule-based grading');
+}
+
+function updateAIStatus() {
+    const el = document.getElementById('ai-status');
+    if (!el) return;
+    const on = !!getAIEndpoint();
+    el.textContent = on
+        ? '当前：Kimi AI 评分 / Currently: Kimi AI grading'
+        : '当前：规则评分（未配置 AI）/ Currently: rule-based grading (no AI configured)';
+    el.style.color = on ? 'var(--success, #2e7d32)' : 'var(--text-secondary)';
+}
+
+function roundHalf(n) { return Math.round(n * 2) / 2; }
+function clampScore(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+async function gradeWithAI(submission, task) {
+    const endpoint = getAIEndpoint();
+    const payload = {
+        mode: task.mode,
+        taskTitle: task.title,
+        taskPrompt: task.prompt || task.description || '',
+        criteria: (task.scoringCriteria || []).map(c => ({ name: c.name, score: c.score })),
+        wordCount: submission.wordCount,
+        content: submission.content,
+    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
+    try {
+        const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+        });
+        if (!resp.ok) throw new Error('AI proxy ' + resp.status);
+        const data = await resp.json();
+        if (!data || data.error) throw new Error(data.error || 'AI error');
+        return data;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Build the app-shaped scores object from AI output, falling back to the
+// rule-based grader for any value the AI did not supply.
+function normalizeAIScores(ai, submission, task) {
+    const base = scoreSubmission(submission); // gives coverage, feedback, exampleComparison, rule fallback
+    const isPractice = task.mode === 'practice' && task.scoringCriteria;
+
+    if (isPractice) {
+        task.scoringCriteria.forEach(c => {
+            const name = c.name;
+            const isHandwriting = /handwriting|书写/i.test(name);
+            if (isHandwriting && !submission.handwritingPhoto) {
+                base.customScores[name] = c.score; // typed => full marks
+                return;
+            }
+            const v = ai.criteria && typeof ai.criteria[name] === 'number' ? ai.criteria[name] : null;
+            if (v !== null) base.customScores[name] = clampScore(roundHalf(v), 0, c.score);
+        });
+        base.total = roundHalf(Object.values(base.customScores).reduce((a, b) => a + b, 0));
+    } else {
+        if (typeof ai.content === 'number') base.content = clampScore(roundHalf(ai.content), 0, 8);
+        if (typeof ai.language === 'number') base.language = clampScore(roundHalf(ai.language), 0, 8);
+        if (typeof ai.structure === 'number') base.structure = clampScore(roundHalf(ai.structure), 0, 4);
+        base.total = roundHalf(base.content + base.language + base.structure);
+    }
+
+    if (Array.isArray(ai.grammar) && ai.grammar.length) {
+        const clean = ai.grammar
+            .filter(g => g && g.original && g.correction && g.original !== g.correction)
+            .map(g => ({ original: String(g.original), correction: String(g.correction), explanation: String(g.explanation || '') }));
+        if (clean.length) base.grammarErrors = clean;
+    }
+    if (Array.isArray(ai.strengths) && ai.strengths.length) base.feedback.strengths = ai.strengths.map(String);
+    if (Array.isArray(ai.improvements) && ai.improvements.length) base.feedback.improvements = ai.improvements.map(String);
+    base.gradedBy = 'kimi-ai';
+    return base;
+}
+
+// Try Kimi AI grading when an endpoint is configured; otherwise use rules.
+async function gradeSubmission(submission) {
+    const task = getTaskById(submission.taskId);
+    if (!getAIEndpoint()) return scoreSubmission(submission);
+    try {
+        const ai = await gradeWithAI(submission, task);
+        return normalizeAIScores(ai, submission, task);
+    } catch (e) {
+        console.warn('AI grading failed, falling back to rules:', e);
+        return scoreSubmission(submission);
+    }
+}
+
+async function submitWriting() {
     const content = document.getElementById('writing-content').value.trim();
     if (!content) {
         alert('请输入作文内容');
@@ -819,8 +925,18 @@ function submitWriting() {
         uploadedPhotoData = null; // Reset after saving
     }
 
-    // Auto-score the submission
-    submission.scores = scoreSubmission(submission);
+    // Auto-score the submission (Kimi AI when configured, else rule-based)
+    const submitBtn = document.getElementById('submit-writing-btn');
+    const prevLabel = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = getAIEndpoint() ? 'AI 评分中... / Grading...' : '评分中... / Scoring...';
+    }
+    try {
+        submission.scores = await gradeSubmission(submission);
+    } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = prevLabel; }
+    }
     submission.grammarCorrections = submission.scores.grammarErrors;
     submission.status = 'ai-scored';
 

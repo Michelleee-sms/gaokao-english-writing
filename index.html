@@ -55,6 +55,7 @@
                     <button onclick="showTeacherTab('submissions')" class="tab-btn" data-tab="submissions">学生提交 / Submissions</button>
                     <button onclick="showTeacherTab('examples')" class="tab-btn" data-tab="examples">范文库 / Examples</button>
                     <button onclick="showTeacherTab('materials')" class="tab-btn" data-tab="materials">素材库 / Materials</button>
+                    <button onclick="showTeacherTab('ai')" class="tab-btn" data-tab="ai">AI 设置 / AI Settings</button>
                 </div>
 
                 <!-- Tasks Tab -->
@@ -142,6 +143,35 @@
                     <div class="theme-filters" id="theme-filters"></div>
                     <div id="materials-list" class="cards-grid"></div>
                 </div>
+
+                <!-- AI Settings Tab -->
+                <div id="ai-tab" class="tab-content">
+                    <div class="section-header">
+                        <h2>Kimi AI 评分 / AI Grading</h2>
+                    </div>
+                    <div class="form-card">
+                        <p style="margin-bottom: 1rem; color: var(--text-secondary);">
+                            连接 Kimi (Moonshot) 大模型可获得更精准的评分与语法批改。密钥只保存在你的 Cloudflare Worker 中，绝不出现在网页代码里。
+                        </p>
+                        <div class="form-group">
+                            <label>评分代理地址 / Grading Proxy URL (Cloudflare Worker)</label>
+                            <input type="text" id="ai-endpoint" placeholder="https://your-worker.your-subdomain.workers.dev">
+                        </div>
+                        <p id="ai-status" style="margin-bottom: 1rem; font-size: 0.9rem;"></p>
+                        <button onclick="saveAIEndpoint()" class="btn btn-primary">保存 / Save</button>
+                        <hr style="margin: 1.5rem 0; border: none; border-top: 1px solid var(--border, #e0e0e0);">
+                        <details>
+                            <summary style="cursor: pointer; font-weight: 600;">设置步骤 / Setup steps</summary>
+                            <ol style="margin-top: 0.75rem; padding-left: 1.25rem; line-height: 1.7; color: var(--text-secondary);">
+                                <li>在 Moonshot 开放平台获取 API Key。</li>
+                                <li>部署本仓库 <code>proxy/worker.js</code> 为一个 Cloudflare Worker。</li>
+                                <li>在 Worker 的 Settings → Variables 中添加密钥 <code>MOONSHOT_API_KEY</code>（类型选 Secret）。</li>
+                                <li>把 Worker 的公开网址粘贴到上面的输入框并保存。</li>
+                                <li>留空则使用内置规则评分。AI 请求失败时也会自动回退到规则评分。</li>
+                            </ol>
+                        </details>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -207,7 +237,7 @@
                 </div>
                 <div class="modal-footer">
                     <button onclick="saveDraft()" class="btn btn-secondary">保存草稿 / Save Draft</button>
-                    <button onclick="submitWriting()" class="btn btn-primary">提交 / Submit</button>
+                    <button id="submit-writing-btn" onclick="submitWriting()" class="btn btn-primary">提交 / Submit</button>
                 </div>
             </div>
         </div>
