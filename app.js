@@ -187,6 +187,96 @@ Li Hua`,
         ];
         localStorage.setItem('materials', JSON.stringify(sampleMaterials));
     }
+
+    // Merge in curated high-quality materials for existing users (by id, no duplicates).
+    const curatedMaterials = [
+        {
+            id: 'mat-c1',
+            theme: '文化交流/Cultural Exchange',
+            title: '介绍传统文化的高分句式',
+            content: 'Paper-cutting, which dates back more than 1,500 years, is not merely a folk craft but a window into the Chinese way of life. What fascinates foreign visitors most is that a single sheet of red paper can be turned into vivid flowers, animals and symbols of good fortune within minutes. By trying it themselves, they gain a deeper understanding of our culture than any lecture could offer.',
+            keywords: ['date back', 'not merely... but...', 'a window into', 'what fascinates... is that', 'gain a deeper understanding of'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c2',
+            theme: '环保/Environmental Protection',
+            title: '绿色生活倡议表达',
+            content: 'Small changes in our daily routine can add up to a big difference for the planet. Instead of taking a taxi for a short trip, we could cycle or walk, which not only cuts carbon emissions but also keeps us fit. Only when everyone takes green living seriously can we turn Beijing into a cleaner and more livable city.',
+            keywords: ['add up to', 'cut carbon emissions', 'not only... but also...', 'Only when... can we...', 'livable'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c3',
+            theme: '志愿服务/Volunteer Service',
+            title: '志愿活动意义与收获',
+            content: 'Volunteering at the community library taught me that giving is its own reward. Seeing the children\'s eyes light up as I read stories to them, I felt a warmth that no prize could match. Not only did I help others, but I also developed patience and a stronger sense of responsibility.',
+            keywords: ['giving is its own reward', 'eyes light up', 'a sense of responsibility', 'Not only did I... but I also...'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c4',
+            theme: '科技/Technology',
+            title: '科技改变生活（辩证观点）',
+            content: 'There is no denying that smartphones have made our lives more convenient, allowing us to study, shop and stay connected anytime, anywhere. However, we should use them wisely rather than be controlled by them. Only by striking a balance between the online and offline worlds can technology truly serve our growth.',
+            keywords: ['There is no denying that', 'rather than', 'strike a balance', 'Only by... can...'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c5',
+            theme: '传统文化/Traditional Culture',
+            title: '邀请体验京剧/书法',
+            content: 'Knowing that you are keen on Chinese opera, I am writing to invite you to a Beijing Opera performance to be held in our school hall next Friday. A professional artist will first give a brief introduction to the history and facial makeup of Beijing Opera, after which we will enjoy the classic piece "The Drunken Beauty". I am convinced that you will be impressed by its unique charm.',
+            keywords: ['Knowing that you are keen on...', 'facial makeup', 'after which', 'I am convinced that', 'unique charm'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c6',
+            theme: '阅读/Reading',
+            title: '阅读的价值与读书活动',
+            content: 'Reading is to the mind what exercise is to the body. A good book not only broadens our horizons but also offers comfort when we feel lost. Our reading club provides a platform where members can exchange ideas and recommend books to each other, turning reading from a lonely habit into a shared joy.',
+            keywords: ['Reading is to the mind what exercise is to the body', 'broaden our horizons', 'provide a platform where', 'turn... into...'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c7',
+            theme: '劳动教育/Labor Education',
+            title: '劳动实践的意义',
+            content: 'Last weekend our class took part in a farming activity on the outskirts of Beijing. Tired as we were after planting vegetables under the sun, we all felt a strong sense of achievement. The experience made us truly understand that food does not come easily and taught us to respect the value of hard work.',
+            keywords: ['Tired as we were', 'a sense of achievement', 'on the outskirts of', 'respect the value of hard work'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c8',
+            theme: '健康生活/Healthy Living',
+            title: '运动与身心健康',
+            content: 'As the saying goes, "The first wealth is health." Regular exercise, whether it is jogging in the morning or playing basketball with friends, refreshes both the body and the mind. The more active we are, the more energy we have for our studies, so let us make exercise part of our daily life.',
+            keywords: ['As the saying goes', 'refreshes both the body and the mind', 'The more... the more...', 'make... part of our daily life'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c9',
+            theme: '建议信/Letter of Advice',
+            title: '建议信实用框架句',
+            content: 'I am sorry to hear that you are having trouble adapting to the new environment. Here are a few suggestions that might help. To begin with, it would be a good idea to join a school club, where you can make friends with similar interests. In addition, why not talk to your teachers when you feel stressed? They are always ready to help. I hope you will find these suggestions practical and I am looking forward to your good news.',
+            keywords: ['adapt to', 'To begin with', 'it would be a good idea to', 'why not', 'find... practical'],
+            createdAt: new Date().toISOString()
+        },
+        {
+            id: 'mat-c10',
+            theme: '申请信/Letter of Application',
+            title: '申请信高分表达',
+            content: 'Learning that volunteers are needed for the upcoming international exhibition, I am writing to apply for the position. Having served as a guide in our school museum for two years, I am confident in my ability to communicate with visitors in fluent English. I would appreciate it if you could take my application into consideration, and I am available for an interview at your convenience.',
+            keywords: ['Learning that...', 'apply for the position', 'Having served as', 'take... into consideration', 'at your convenience'],
+            createdAt: new Date().toISOString()
+        }
+    ];
+    const existingMaterials = JSON.parse(localStorage.getItem('materials') || '[]');
+    const existingIds = new Set(existingMaterials.map(m => m.id));
+    const toAdd = curatedMaterials.filter(m => !existingIds.has(m.id));
+    if (toAdd.length) {
+        localStorage.setItem('materials', JSON.stringify(existingMaterials.concat(toAdd)));
+    }
 }
 
 // Login/Logout
@@ -551,12 +641,22 @@ function generateScoringGuidance(theme) {
 }
 
 function deleteTask(taskId) {
-    if (!confirm('确定要删除这个任务吗？')) return;
-    
+    const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+    const relatedCount = submissions.filter(s => s.taskId === taskId).length;
+    const msg = relatedCount > 0
+        ? `确定要删除这个任务吗？该任务的 ${relatedCount} 条学生提交记录也会一并删除。`
+        : '确定要删除这个任务吗？';
+    if (!confirm(msg)) return;
+
     let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
     tasks = tasks.filter(t => t.id !== taskId);
     localStorage.setItem('tasks', JSON.stringify(tasks));
+
+    const remaining = submissions.filter(s => s.taskId !== taskId);
+    localStorage.setItem('submissions', JSON.stringify(remaining));
+
     renderTasksList();
+    renderSubmissionsList();
 }
 
 // Student Dashboard
