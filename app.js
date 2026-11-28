@@ -954,180 +954,184 @@ function checkGrammar(content) {
     const corrections = [];
     const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 0);
 
-    // Case and capitalization errors - only flag actual errors
+    // ---- Shared morphology helpers (used to build concrete corrections) ----
+    const PAST = {go:'went',come:'came',see:'saw',meet:'met',have:'had',do:'did',make:'made',take:'took',give:'gave',get:'got',find:'found',think:'thought',know:'knew',say:'said',tell:'told',ask:'asked',write:'wrote',read:'read',run:'ran',walk:'walked',sit:'sat',stand:'stood',sleep:'slept',wake:'woke',drive:'drove',fly:'flew',swim:'swam',ride:'rode',buy:'bought',bring:'brought',begin:'began',choose:'chose',speak:'spoke',break:'broke',forget:'forgot',lose:'lost',teach:'taught',understand:'understood',wear:'wore',catch:'caught',draw:'drew',grow:'grew',cut:'cut',eat:'ate',drink:'drank',put:'put',let:'let',set:'set',hit:'hit',hurt:'hurt',shut:'shut',split:'split',spread:'spread',cost:'cost',feel:'felt',hear:'heard',leave:'left',lend:'lent',lie:'lay',mean:'meant',pay:'paid',ring:'rang',rise:'rose',sell:'sold',send:'sent',shake:'shook',shine:'shone',shoot:'shot',sing:'sang',sink:'sank',slide:'slid',smell:'smelt',spell:'spelt',spend:'spent',spill:'spilt',spit:'spat',steal:'stole',stick:'stuck',sting:'stung',swear:'swore',sweep:'swept',swing:'swung',tear:'tore',throw:'threw',win:'won',hide:'hid',lead:'led',light:'lit',build:'built',hold:'held',keep:'kept'};
+    const PART = {hold:'held',keep:'kept',make:'made',take:'taken',give:'given',get:'got',find:'found',see:'seen',hear:'heard',feel:'felt',let:'let',have:'had',do:'done',go:'gone',come:'come',bring:'brought',send:'sent',write:'written',read:'read',speak:'spoken',tell:'told',ask:'asked',show:'shown',teach:'taught',build:'built',break:'broken',choose:'chosen',draw:'drawn',drive:'driven',eat:'eaten',fall:'fallen',fly:'flown',forget:'forgotten',grow:'grown',hide:'hidden',know:'known',lead:'led',leave:'left',lend:'lent',lie:'lain',lose:'lost',mean:'meant',meet:'met',pay:'paid',put:'put',ride:'ridden',ring:'rung',rise:'risen',run:'run',say:'said',sell:'sold',set:'set',shake:'shaken',shine:'shone',shoot:'shot',shut:'shut',sing:'sung',sink:'sunk',sit:'sat',sleep:'slept',slide:'slid',smell:'smelt',spell:'spelt',spend:'spent',spill:'spilt',spit:'spat',split:'split',spread:'spread',stand:'stood',steal:'stolen',stick:'stuck',sting:'stung',swear:'sworn',sweep:'swept',swim:'swum',swing:'swung',tear:'torn',think:'thought',throw:'thrown',understand:'understood',wake:'woken',wear:'worn',win:'won'};
+    const DOUBLE = new Set(['run','sit','swim','stop','get','put','begin','forget','plan','shop','drop','win','fit','hit','let','set','cut','shut','pat','nod','jog','hug','clap','slip','skip','wrap','chat','dig','rob','rub','ban','pin','slim','trim','grin','spin','stir','occur','refer','prefer','admit','permit','commit','submit','omit','regret','control','compel','expel','repel','excel','fulfil','install']);
+    const gerund = (v) => { v = v.toLowerCase(); if (v === 'be') return 'being'; if (v.endsWith('ie')) return v.slice(0, -2) + 'ying'; if (v.endsWith('e') && !v.endsWith('ee')) return v.slice(0, -1) + 'ing'; if (DOUBLE.has(v)) return v + v[v.length - 1] + 'ing'; return v + 'ing'; };
+    const IRREG_PLURAL = {man:'men',woman:'women',child:'children',foot:'feet',tooth:'teeth',mouse:'mice',person:'people'};
+    const pluralize = (n) => { n = n.toLowerCase(); if (IRREG_PLURAL[n]) return IRREG_PLURAL[n]; if (/(s|x|z|ch|sh)$/.test(n)) return n + 'es'; if (/[^aeiou]y$/.test(n)) return n.slice(0, -1) + 'ies'; return n + 's'; };
+    const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+    const ADJ = {importance:'important',success:'successful',difficulty:'difficult',possibility:'possible',ability:'able',capacity:'capable',beautifully:'beautiful',quickly:'quick',slowly:'slow',carefully:'careful',happily:'happy',sadly:'sad',angrily:'angry'};
+    const AUX = /^(do|does|did|will|would|can|could|shall|should|may|might|must|to)$/i;
+    const SPELL = {recieve:'receive',beleive:'believe',belive:'believe',becouse:'because',beacuse:'because',becuse:'because',wich:'which',thier:'their',freind:'friend',seperate:'separate',definately:'definitely',definatly:'definitely',occured:'occurred',begining:'beginning',refered:'referred',prefered:'preferred',stoping:'stopping',siting:'sitting',runing:'running',swiming:'swimming',puting:'putting',geting:'getting',hopeing:'hoping',makeing:'making',takeing:'taking',haveing:'having',writeing:'writing',driveing:'driving',photoes:'photos',pianoes:'pianos',zeroes:'zeros',studing:'studying',tryed:'tried',carryed:'carried',studyed:'studied',enviroment:'environment',writting:'writing',truely:'truly',untill:'until',goverment:'government',knowlege:'knowledge',succesful:'successful',finaly:'finally',basicly:'basically',usualy:'usually',diffrent:'different',intersting:'interesting',beautifull:'beautiful',wonderfull:'wonderful',carefull:'careful',usefull:'useful',helpfull:'helpful',greatfull:'grateful',althought:'although',alot:'a lot',aswell:'as well',atleast:'at least',incase:'in case',tommorow:'tomorrow',tomorow:'tomorrow',yestoday:'yesterday',beutiful:'beautiful',recive:'receive',neccessary:'necessary',necessery:'necessary',accomodate:'accommodate',oportunity:'opportunity',oppurtunity:'opportunity',experiance:'experience',expirience:'experience',importent:'important',improtant:'important',comunication:'communication',comunicate:'communicate',responsability:'responsibility',responsable:'responsible',independant:'independent',existance:'existence',maintainance:'maintenance',pronounciation:'pronunciation',grammer:'grammar',sentance:'sentence',arguement:'argument',developement:'development'};
+    const SPELL_RE = new RegExp('\\b(' + Object.keys(SPELL).join('|') + ')\\b', 'gi');
+
+    // Case and capitalization
     const caseErrors = [
-        // Lowercase "i" when it should be "I"
-        { pattern: /\bi\s+(am|was|have|had|will|would|can|could|shall|should|may|might|do|did|don't|think|know|want|need|like|love|hope|believe|feel|see|hear|go|went|come|came|make|made|take|took|give|gave|get|got|say|said|tell|told|read|write|wrote|live|lived|work|worked|study|studied|play|played|eat|ate|drink|drank|run|ran|walk|walked|sit|sat|stand|stood|sleep|slept|wake|woke|drive|drove|fly|flew|swim|swam|ride|rode|buy|bought|sell|sold|bring|brought|begin|began|choose|chose|speak|spoke|break|broke|forget|forgot|lose|lost|teach|taught|understand|understood|wear|wore|catch|caught|draw|drew|grow|grew|cut|put|let|set|hit|hurt|shut|split|spread|cost|cast|burst|bid|quit|rid|wet|wed|bet)\b/gi, correction: 'I', explanation: '第一人称"I"必须大写', validator: (match) => match.startsWith('i ') },
-        // Lowercase "dear" at start - only if actually lowercase
-        { pattern: /^dear\s+\w+/gim, correction: null, explanation: '称呼应大写：Dear', validator: (match) => match[0] === 'd' },
-        // Lowercase "yours" in signature - only if actually lowercase
-        { pattern: /^yours,\s*\n?\s*\w+/gim, correction: null, explanation: '署名应大写：Yours', validator: (match) => match[0] === 'y' }
+        { re: /\bi\s+(am|was|have|had|will|would|can|could|shall|should|may|might|do|did|don't|think|know|want|need|like|love|hope|believe|feel|see|hear|go|went|come|came|make|made|take|took|give|gave|get|got|say|said|tell|told|read|write|wrote|live|lived|work|worked|study|studied|play|played|eat|ate|drink|drank|run|ran|walk|walked|sit|sat|stand|stood|sleep|slept|wake|woke|drive|drove|fly|flew|swim|swam|ride|rode|buy|bought|sell|sold|bring|brought|begin|began|choose|chose|speak|spoke|break|broke|forget|forgot|lose|lost|teach|taught|understand|understood|wear|wore|catch|caught|draw|drew|grow|grew|cut|put|let|set|hit|hurt|shut|split|spread|cost|cast|burst|bid|quit|rid|wet|wed|bet)\b/gi,
+          fix: (m) => 'I ' + m[1], why: '第一人称 I 必须大写' },
+        // Lowercase word at the start of a sentence / line / email
+        { re: /(?<=^|[.!?]\s+|\n\s*)[a-z][a-z']*/g,
+          fix: (m) => cap(m[0]),
+          skip: (m) => m[0].toLowerCase() === 'i' || !!SPELL[m[0].toLowerCase()],
+          why: '句首单词首字母应大写' }
     ];
 
-    // Subject-verb agreement errors
+    // Subject-verb agreement — only genuinely wrong combinations, with concrete fixes
     const agreementErrors = [
-        { pattern: /\b(he|she|it)\s+(don't|doesn't|isn't|aren't|wasn't|weren't|have|has|had)\b/gi, correction: null, explanation: '主谓一致错误：第三人称单数应使用doesn\'t/is/has' },
-        { pattern: /\b(i|we|you|they|we)\s+(doesn't|isn't|wasn't|has)\b/gi, correction: null, explanation: '主谓一致错误：应使用don\'t/are/were/have' },
-        { pattern: /\b(he|she|it)\s+(do|does)\s+not\b/gi, correction: null, explanation: '建议使用缩写形式：doesn\'t' },
-        { pattern: /\bthese\s+(is|was)\b/gi, correction: 'these are/were', explanation: 'these后应使用复数动词' },
-        { pattern: /\bthose\s+(is|was)\b/gi, correction: 'those are/were', explanation: 'those后应使用复数动词' },
-        { pattern: /\bthis\s+(are|were)\b/gi, correction: 'this is/was', explanation: 'this后应使用单数动词' },
-        { pattern: /\bthat\s+(are|were)\b/gi, correction: 'that is/was', explanation: 'that后应使用单数动词' }
+        { re: /\b(he|she|it)\s+don't\b/gi, fix: (m) => m[1] + " doesn't", why: "第三人称单数用 doesn't" },
+        { re: /\b(he|she|it)\s+aren't\b/gi, fix: (m) => m[1] + " isn't", why: "第三人称单数用 isn't" },
+        { re: /\b(he|she|it)\s+weren't\b/gi, fix: (m) => m[1] + " wasn't", why: "第三人称单数用 wasn't" },
+        { re: /\b(he|she|it)\s+have\b/gi, fix: (m) => m[1] + ' has', skip: (m, idx, src, prev) => AUX.test(prev), why: '第三人称单数用 has（疑问/情态动词后用 have）' },
+        { re: /\b(he|she|it)\s+do\s+not\b/gi, fix: (m) => m[1] + " doesn't", why: "第三人称单数否定用 doesn't" },
+        { re: /\b(i|we|you|they)\s+doesn't\b/gi, fix: (m) => m[1] + " don't", why: "非第三人称单数用 don't" },
+        { re: /\b(we|you|they)\s+isn't\b/gi, fix: (m) => m[1] + " aren't", why: "复数主语用 aren't" },
+        { re: /\bi\s+isn't\b/gi, fix: () => 'I am not', why: "I 的否定用 am not" },
+        { re: /\b(we|you|they)\s+wasn't\b/gi, fix: (m) => m[1] + " weren't", why: "复数主语用 weren't" },
+        { re: /\b(we|you|they)\s+has\b/gi, fix: (m) => m[1] + ' have', why: '复数主语用 have' },
+        { re: /\bi\s+has\b/gi, fix: () => 'I have', why: 'I 后用 have' },
+        { re: /\bi\s+is\b/gi, fix: () => 'I am', why: 'I 后用 am' },
+        { re: /\bi\s+are\b/gi, fix: () => 'I am', why: 'I 后用 am' },
+        { re: /\bi\s+were\b/gi, fix: () => 'I was', skip: (m, idx, src, prev) => ['if', 'wish'].includes(prev), why: 'I 后用 was（虚拟语气 if I were 除外）' },
+        { re: /\bthese\s+(is|was)\b/gi, fix: (m) => 'these ' + (m[1].toLowerCase() === 'is' ? 'are' : 'were'), why: 'these 后接复数动词' },
+        { re: /\bthose\s+(is|was)\b/gi, fix: (m) => 'those ' + (m[1].toLowerCase() === 'is' ? 'are' : 'were'), why: 'those 后接复数动词' },
+        { re: /\bthis\s+(are|were)\b/gi, fix: (m) => 'this ' + (m[1].toLowerCase() === 'are' ? 'is' : 'was'), why: 'this 后接单数动词' },
+        { re: /\bthat\s+(are|were)\b/gi, fix: (m) => 'that ' + (m[1].toLowerCase() === 'are' ? 'is' : 'was'), why: 'that 后接单数动词' },
+        { re: /\bthere\s+is\s+(many|several|two|three|four|five|six|seven|eight|nine|ten|lots of|a lot of|plenty of)\b/gi, fix: (m) => 'there are ' + m[1], why: 'there be 句型：复数用 there are' },
+        { re: /\bthere\s+are\s+(a|an|one|much|little)\b/gi, fix: (m) => 'there is ' + m[1], why: 'there be 句型：单数/不可数用 there is' },
+        { re: /\bpeople\s+(is|was)\b/gi, fix: (m) => 'people ' + (m[1].toLowerCase() === 'is' ? 'are' : 'were'), why: 'people 是复数，用 are/were' },
+        { re: /\bpolice\s+(is|was)\b/gi, fix: (m) => 'police ' + (m[1].toLowerCase() === 'is' ? 'are' : 'were'), why: 'police 是复数，用 are/were' },
+        { re: /\bnews\s+(are|were)\b/gi, fix: (m) => 'news ' + (m[1].toLowerCase() === 'are' ? 'is' : 'was'), why: 'news 是不可数名词，用 is/was' },
+        { re: /\bthe\s+number\s+of\s+(\w+)\s+(are|were|have)\b/gi, fix: (m) => 'the number of ' + m[1] + ' ' + ({are:'is',were:'was',have:'has'}[m[2].toLowerCase()]), why: 'the number of 作主语，谓语用单数' },
+        { re: /\ba\s+number\s+of\s+(\w+)\s+(is|was|has)\b/gi, fix: (m) => 'a number of ' + m[1] + ' ' + ({is:'are',was:'were',has:'have'}[m[2].toLowerCase()]), why: 'a number of 作主语，谓语用复数' },
+        { re: /\beach\s+of\s+(\w+)\s+(are|were|have)\b/gi, fix: (m) => 'each of ' + m[1] + ' ' + ({are:'is',were:'was',have:'has'}[m[2].toLowerCase()]), why: 'each of 作主语，谓语用单数' },
+        { re: /\bone\s+of\s+(the|my|our|his|her|their|your)\s+([a-z]+)\b/gi,
+          fix: (m) => 'one of ' + m[1] + ' ' + pluralize(m[2]),
+          skip: (m) => /s$/.test(m[2]) || ['them','us','you','information','advice','knowledge','news','homework','furniture','luggage','baggage','evidence','progress','research','people','men','women','children'].includes(m[2].toLowerCase()),
+          why: 'one of 后接复数名词' },
+        { re: /\b(them|us|me|him|her)\s+(is|are|was|were|am)\b/gi,
+          fix: (m) => { const S = {them:'they',us:'we',me:'I',him:'he',her:'she'}; const s = S[m[1].toLowerCase()]; const v = m[2].toLowerCase(); let nv; if (s === 'I') nv = (v === 'was' || v === 'were') ? 'was' : 'am'; else if (s === 'they' || s === 'we') nv = (v === 'was' || v === 'were') ? 'were' : 'are'; else nv = (v === 'was' || v === 'were') ? 'was' : 'is'; return s + ' ' + nv; },
+          why: '作主语用主格代词（them→they, us→we, me→I…）' }
     ];
 
-    // Tense consistency errors
+    // Tense consistency — allows a subject between the time word and the verb
+    const TENSE_VERBS = 'go|come|see|meet|have|do|make|take|give|get|find|think|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut|eat|drink';
+    const tenseSkip = (m) => /(?:\bto|\bwill|\bwould|\bcan|\bcould|\bshall|\bshould|\bmay|\bmight|\bmust|\bdid|\bdo|\bdoes|\bnot|\bdon't|\bdoesn't|\bdidn't|\bhave|\bhas|\bhad)\s*$/i.test(m[2]);
     const tenseErrors = [
-        { pattern: /\byesterday\s+(go|come|see|meet|have|do|make|take|give|get|find|think|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut)\b/gi, correction: null, explanation: 'yesterday后应使用过去式' },
-        { pattern: /\blast\s+(week|month|year|night|time)\s+(go|come|see|meet|have|do|make|take|give|get|find|think|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut)\b/gi, correction: null, explanation: 'last+时间后应使用过去式' },
-        { pattern: /\balready\s+(go|come|see|meet|have|do|make|take|give|get|find|think|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut)\b/gi, correction: null, explanation: 'already后应使用完成时或过去式' }
+        { re: new RegExp('\\b(yesterday|last\\s+(?:week|month|year|night|summer|winter|spring|autumn|monday|tuesday|wednesday|thursday|friday|saturday|sunday))\\b([^.!?\\n]*?)\\b(' + TENSE_VERBS + ')\\b', 'gi'),
+          fix: (m) => m[0].replace(new RegExp('\\b' + m[3] + '\\b', 'i'), PAST[m[3].toLowerCase()] || m[3] + 'ed'),
+          skip: tenseSkip, why: '过去时间状语后动词用过去式' },
+        { re: new RegExp('\\b(already)\\b([^.!?\\n]*?)\\b(' + TENSE_VERBS + ')\\b', 'gi'),
+          fix: (m) => m[0].replace(new RegExp('\\b' + m[3] + '\\b', 'i'), PAST[m[3].toLowerCase()] || m[3] + 'ed'),
+          skip: tenseSkip, why: 'already 常与完成时/过去式连用' }
     ];
 
-    // Article errors (a/an/the)
-    // Words whose first letter is a vowel but pronounced with a consonant sound → take "a"
-    const CONSONANT_SOUND = /^(uni|uniform|united|union|universal|user|use|used|useful|useless|usual|utility|utilize|european|euro|eu|eulogy|ewe|one|once|one-)/i;
-    // Words whose first letter is a consonant but pronounced with a vowel sound (silent h) → take "an"
+    // Article errors (a/an)
+    const CONSONANT_SOUND = /^(uni|uniform|united|union|universal|user|use|used|useful|useless|usual|utility|utilize|european|euro|eu|eulogy|ewe|one|once)/i;
     const VOWEL_SILENT_H = /^(hour|honour|honor|heir|honest|honesty|herb)\b/i;
     const articleErrors = [
-        { pattern: /\ba\s+([aeiou]\w+)/gi, correction: 'an $1', explanation: '元音音素开头的词前应使用an', validator: (m) => {
-            const w = m.replace(/^a\s+/i, '');
-            return !CONSONANT_SOUND.test(w); // skip "a university" etc.
-        }},
-        { pattern: /\ban\s+([bcdfghjklmnpqrstvwxyz]\w+)/gi, correction: 'a $1', explanation: '辅音音素开头的词前应使用a', validator: (m) => {
-            const w = m.replace(/^an\s+/i, '');
-            return !VOWEL_SILENT_H.test(w); // "an hour" is correct
-        }},
-        { pattern: /\bthe\s+(school|home|bed|church|hospital|prison|college|university)\s+(is|are|was|were)\b/gi, correction: null, explanation: '表示泛指时不需要the：school/home/bed等' },
-        { pattern: /\bgo\s+to\s+home\b/gi, correction: 'go home', explanation: 'go home 中间不加 to' },
-        // Missing article before singular countable nouns
-        { pattern: /\b(protect|save|clean|pollute|damage)\s+(environment|nature|ecology)\b/gi, correction: null, explanation: '可数名词单数前需加限定词：the environment' },
-        { pattern: /\b(a|an)\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, correction: null, explanation: '不可数名词前不能加a/an' }
+        { re: /\ba\s+([aeiou]\w+)/gi, fix: (m) => 'an ' + m[1], skip: (m) => CONSONANT_SOUND.test(m[1]), why: '元音音素开头的词前用 an' },
+        { re: /\ban\s+([bcdfghjklmnpqrstvwxyz]\w+)/gi, fix: (m) => 'a ' + m[1], skip: (m) => VOWEL_SILENT_H.test(m[1]), why: '辅音音素开头的词前用 a' },
+        { re: /\bgo\s+to\s+home\b/gi, fix: () => 'go home', why: 'go home 中间不加 to' },
+        { re: /\b(protect|save|clean|pollute|damage|destroy)\s+environment\b/gi, fix: (m) => m[1] + ' the environment', why: 'environment 前需加 the' },
+        { re: /\b(a|an)\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, fix: (m) => m[2], why: '不可数名词前不加 a/an' }
     ];
     
-    // Non-finite verb errors (to do / doing / done)
+    // Non-finite verb errors (to do / doing)
     const nonFiniteVerbErrors = [
-        // enjoy/finish/practice + doing (not to do)
-        { pattern: /\b(enjoy|finish|practice|consider|suggest|avoid|keep|mind|imagine|delay|risk|miss)\s+to\s+(\w+)\b/gi, correction: null, explanation: '这些动词后应接doing，不是to do' },
-        // Verb + verb without to or ing (I want go -> I want to go)
-        { pattern: /\b(want|need|hope|wish|decide|plan|agree|choose|learn|prepare)\s+(go|come|see|do|make|take|give|get|find|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut|eat|drink)\b/gi, correction: null, explanation: '应使用to do形式：want to go, need to do' },
-        // sat/stood there + verb-ing (not base form)
-        { pattern: /\b(sat|stood|lay|remained)\s+(there|here)\s+(\w+ing)\b/gi, correction: null, explanation: '正确：sat there reading', validator: () => false },
-        { pattern: /\b(sat|stood|lay|remained)\s+(there|here)\s+(?!to\s+)(\w+)\b/gi, correction: null, explanation: '应使用doing形式：sat there reading', validator: (match) => {
-            const parts = match.split(/\s+/);
-            const verb = parts[parts.length - 1];
-            return !verb.endsWith('ing') && verb.length > 2;
-        }}
+        { re: /\b(enjoy|finish|practice|consider|suggest|avoid|keep|mind|imagine|delay|risk|miss)\s+to\s+(\w+)\b/gi, fix: (m) => m[1] + ' ' + gerund(m[2]), why: '这些动词后接 doing，不接 to do' },
+        { re: /\b(want|need|hope|wish|decide|plan|agree|choose|learn|prepare)\s+(go|come|see|do|make|take|give|get|find|know|say|tell|ask|write|read|run|walk|sit|stand|sleep|wake|drive|fly|swim|ride|buy|bring|begin|choose|speak|break|forget|lose|teach|understand|wear|catch|draw|grow|cut|eat|drink)\b/gi, fix: (m) => m[1] + ' to ' + m[2], why: '这些动词后接 to do（want to go）' },
+        { re: /\b(sat|stood|lay|remained)\s+(there|here)\s+(\w+)\b/gi, fix: (m) => m[1] + ' ' + m[2] + ' ' + gerund(m[3]), skip: (m) => m[3].toLowerCase().endsWith('ing') || m[3].length <= 2 || m[3].toLowerCase() === 'to', why: 'sat there 后接 doing 作伴随状语' },
+        { re: /\b(want|need|hope|wish|expect|decide|plan|agree|choose|learn|prepare|pretend|refuse|seem|manage|offer|promise|fail|afford)\s+(\w+ing)\b/gi, fix: null, skip: (m) => ['something','anything','nothing','everything','morning','evening','building','meaning','feeling'].includes(m[2].toLowerCase()), why: '这些动词后接 to do，不接 doing' },
+        { re: /\bhope\s+(you|he|she|they|we|i|him|her|them|us|me|sb|somebody|someone|everyone|everybody)\s+to\b/gi, fix: null, why: 'hope 不接“宾语 + to do”，改用 hope that 从句' },
+        { re: /\b(suggest|recommend)\s+(you|he|she|they|we|i|him|her|them|us|me|sb|somebody|someone|everyone|everybody)\s+to\s+(\w+)\b/gi, fix: null, why: 'suggest 不接 sb to do；用 suggest that sb (should) do 或 advise sb to do' }
     ];
 
-    // Preposition errors
+    // Preposition & collocation errors
     const prepositionErrors = [
-        { pattern: /\bdepend\s+of\b/gi, correction: 'depend on', explanation: 'depend后应接on，不是of' },
-        { pattern: /\bafraid\s+of\s+(to\s+\w+)\b/gi, correction: 'afraid to', explanation: 'afraid to do sth，不是afraid of to do' },
-        { pattern: /\blook\s+forward\s+to\s+(\w+ing|to\s+\w+)\b/gi, correction: null, explanation: 'look forward to后接doing或名词' },
-        { pattern: /\binsist\s+on\s+(to\s+\w+)\b/gi, correction: 'insist on doing', explanation: 'insist on后接doing，不是to do' },
-        { pattern: /\bsucceed\s+in\s+(to\s+\w+)\b/gi, correction: 'succeed in doing', explanation: 'succeed in后接doing，不是to do' },
-        { pattern: /\bgood\s+in\b/gi, correction: 'good at', explanation: '擅长某事应使用good at，不是good in' },
-        { pattern: /\binterested\s+on\b/gi, correction: 'interested in', explanation: '对...感兴趣应使用interested in' },
-        { pattern: /\bafraid\s+from\b/gi, correction: 'afraid of', explanation: '害怕应使用afraid of' },
-        { pattern: /\bdifferent\s+with\b/gi, correction: 'different from', explanation: '与...不同应使用different from' },
-        { pattern: /\bsimilar\s+with\b/gi, correction: 'similar to', explanation: '与...相似应使用similar to' }
+        { re: /\bdepend\s+of\b/gi, fix: () => 'depend on', why: 'depend 后接 on' },
+        { re: /\bafraid\s+of\s+to\s+(\w+)\b/gi, fix: (m) => 'afraid to ' + m[1], why: 'afraid to do sth' },
+        { re: /\binsist\s+on\s+to\s+(\w+)\b/gi, fix: (m) => 'insist on ' + gerund(m[1]), why: 'insist on 后接 doing' },
+        { re: /\bsucceed\s+in\s+to\s+(\w+)\b/gi, fix: (m) => 'succeed in ' + gerund(m[1]), why: 'succeed in 后接 doing' },
+        { re: /\bgood\s+in\b/gi, fix: () => 'good at', why: '擅长某事用 good at' },
+        { re: /\binterested\s+on\b/gi, fix: () => 'interested in', why: '对…感兴趣用 interested in' },
+        { re: /\bafraid\s+from\b/gi, fix: () => 'afraid of', why: '害怕用 afraid of' },
+        { re: /\bdifferent\s+with\b/gi, fix: () => 'different from', why: '与…不同用 different from' },
+        { re: /\bsimilar\s+with\b/gi, fix: () => 'similar to', why: '与…相似用 similar to' },
+        { re: /\bdespite\s+of\b/gi, fix: () => 'despite', why: 'despite 后不加 of（in spite of 才加 of）' },
+        { re: /\breturn\s+back\b/gi, fix: () => 'return', why: 'return 已含“回”，不加 back' },
+        { re: /\brepeat\s+again\b/gi, fix: () => 'repeat', why: 'repeat 已含“再”，不加 again' },
+        { re: /\bdiscuss\s+(about|on)\b/gi, fix: () => 'discuss', why: 'discuss 是及物动词，不加 about/on' },
+        { re: /\bmarry\s+with\b/gi, fix: () => 'marry', why: 'marry sb，不加 with' },
+        { re: /\bserve\s+for\b/gi, fix: () => 'serve', why: 'serve sb/sth，不加 for' },
+        { re: /\bemphasize\s+on\b/gi, fix: () => 'emphasize', why: 'emphasize 是及物动词，不加 on' },
+        { re: /\bmention\s+about\b/gi, fix: () => 'mention', why: 'mention 是及物动词，不加 about' },
+        { re: /\benter\s+into\s+(the|a|an|my|his|her|our|their)?\s*(room|hall|classroom|building|house|school|university|college|park|garden|library|museum|city|country)\b/gi, fix: (m) => 'enter ' + (m[1] ? m[1] + ' ' : '') + m[2], why: '进入某地用 enter，不加 into' },
+        { re: /\b(contact|contacted)\s+with\s+(him|her|them|me|us|you|sb|somebody|someone|the|a|my|his|her|our|their)\b/gi, fix: (m) => m[1] + ' ' + m[2], why: 'contact sb，不加 with' },
+        { re: /\b(lack|lacks|lacked)\s+of\b/gi, fix: (m) => m[1], skip: (m, idx, src, prev) => ['a', 'the'].includes(prev), why: 'lack 作动词时及物，不加 of' },
+        { re: /\baccording\s+to\s+me\b/gi, fix: () => 'in my opinion', why: '“依我看”用 in my opinion，不用 according to me' },
+        { re: /\b(should|could|would|must|might|may)\s+of\b/gi, fix: (m) => m[1] + ' have', why: '情态动词 + have，不是 of' },
+        { re: /\bbecause\s+of\s+(?=(?:i|we|he|she|they|it|you)\s+(?:am|is|are|was|were|have|has|had|will|would|can|could|do|does|did|like|love|want|need|think|know|feel|enjoy|go|went|come|came)\b)/gi, fix: () => 'because', why: 'because of 后接名词/代词；接从句用 because' }
     ];
 
     // Countable/uncountable noun errors
+    const UNCOUNT_PLURAL = {informations:'information',advices:'advice',knowledges:'knowledge',homeworks:'homework',furnitures:'furniture',luggages:'luggage',baggages:'baggage',evidences:'evidence',progresses:'progress',researches:'research'};
     const nounErrors = [
-        { pattern: /\b(informations|advices|knowledges|news|homeworks|furnitures|luggages|baggages|evidences|progresses|researches)\b/gi, correction: null, explanation: '该词是不可数名词，不能加s' },
-        { pattern: /\b(an?)\s+(informations|advices|knowledges|news|homeworks|furnitures|luggages|baggages|evidences|progresses|researches)\b/gi, correction: null, explanation: '不可数名词前不能加a/an' },
-        { pattern: /\bmany\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, correction: 'much', explanation: '不可数名词应使用much，不是many' },
-        { pattern: /\bfew\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, correction: 'little', explanation: '不可数名词应使用little，不是few' }
+        { re: new RegExp('\\b(' + Object.keys(UNCOUNT_PLURAL).join('|') + ')\\b', 'gi'), fix: (m) => UNCOUNT_PLURAL[m[1].toLowerCase()], why: '不可数名词没有复数形式' },
+        { re: /\bmany\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, fix: (m) => 'much ' + m[1], why: '不可数名词用 much，不用 many' },
+        { re: /\bfew\s+(information|advice|knowledge|news|homework|furniture|luggage|baggage|evidence|progress|research)\b/gi, fix: (m) => 'little ' + m[1], why: '不可数名词用 little，不用 few' },
+        { re: /\b(a|an)\s+(informations|advices|knowledges|homeworks|furnitures|luggages|baggages|evidences|progresses|researches)\b/gi, fix: (m) => UNCOUNT_PLURAL[m[2].toLowerCase()], why: '不可数名词不加 a/an，也没有复数' }
     ];
 
-    // Common Chinglish patterns (real errors only, bounded within a sentence)
+    // Common Chinglish / conjunction / comparative errors (bounded within a sentence)
+    const stripWord = (s, w) => s.replace(new RegExp('\\b' + w + '\\b', 'i'), '').replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').replace(/,\s*,/g, ',').trim();
     const chinglishPatterns = [
-        { pattern: /\bplay\s+(computer|phone|mobile)\b/gi, correction: 'use', explanation: '中式英语：play computer/phone → use the computer/phone' },
-        { pattern: /\b(open|close)\s+(the\s+|your\s+)?(computer|light|fan)\b/gi, correction: 'turn on/off', explanation: '中式英语：开关电器应使用turn on/off，不是open/close' },
-        { pattern: /\blearn\s+(knowledge)\b/gi, correction: 'gain/acquire', explanation: '中式英语：learn knowledge → gain knowledge' },
-        { pattern: /\bvery\s+(like|love|enjoy|prefer|want|need|hope|wish)\b/gi, correction: 'really like/love', explanation: '中式英语：very like → really like' },
-        { pattern: /\bbecause\b[^.!?\n]*?\bso\b/gi, correction: null, explanation: '连词错误：because 不能与 so 连用，去掉其一' },
-        { pattern: /\b(although|though)\b[^.!?\n]*?\bbut\b/gi, correction: null, explanation: '连词错误：although/though 不能与 but 连用，去掉其一' },
-        { pattern: /\bthe\s+number\s+of\s+\w+\s+(are|were|have)\b/gi, correction: 'is/was/has', explanation: 'the number of+复数名词，谓语用单数' },
-        { pattern: /\ba\s+number\s+of\s+\w+\s+(is|was|has)\b/gi, correction: 'are/were/have', explanation: 'a number of+复数名词，谓语用复数' },
-        { pattern: /\beach\s+of\s+\w+\s+(are|were|have)\b/gi, correction: 'is/was/has', explanation: 'each of+复数名词，谓语用单数' },
-        { pattern: /\bnone\s+of\s+\w+\s+(is|was|has)\b/gi, correction: 'are/were/have', explanation: 'none of+复数名词，谓语通常用复数' }
+        { re: /\bplay\s+(computer|phone|mobile)\b/gi, fix: (m) => 'use the ' + m[1], why: '中式英语：play computer/phone → use the computer/phone' },
+        { re: /\b(open|close)\s+(the\s+|your\s+)?(computer|light|fan|tv|radio|air conditioner)\b/gi, fix: (m) => (m[1].toLowerCase() === 'open' ? 'turn on ' : 'turn off ') + (m[2] || '') + m[3], why: '开关电器用 turn on/off，不用 open/close' },
+        { re: /\blearn\s+knowledge\b/gi, fix: () => 'gain knowledge', why: '中式英语：learn knowledge → gain/acquire knowledge' },
+        { re: /\bvery\s+(like|love|enjoy|prefer|want|need|hope|wish)\b/gi, fix: (m) => 'really ' + m[1], why: '中式英语：very like → really like' },
+        { re: /\bbecause\b[^.!?\n]*?\bso\b/gi, fix: (m) => stripWord(m[0], 'so'), why: 'because 与 so 不能连用，去掉 so' },
+        { re: /\b(although|though)\b[^.!?\n]*?\bbut\b/gi, fix: (m) => stripWord(m[0], 'but'), why: 'although/though 与 but 不能连用，去掉 but' },
+        { re: /\b(am|is|are|was|were)\s+agree\b/gi, fix: (m) => 'agree', why: 'agree 是动词，不与 be 连用（I agree）' },
+        { re: /\b(is|was)\s+belong\b/gi, fix: (m) => m[1].toLowerCase() === 'is' ? 'belongs' : 'belonged', why: 'belong 是动词，不与 be 连用' },
+        { re: /\b(is|was)\s+happen\b/gi, fix: (m) => m[1].toLowerCase() === 'is' ? 'happens' : 'happened', why: 'happen 是动词，不与 be 连用' },
+        { re: /\bmore\s+(better|worse|bigger|smaller|higher|lower|faster|slower|easier|harder|happier|sadder|longer|shorter|stronger|weaker|younger|older|richer|poorer|nicer|cleaner|safer|cheaper|deeper|wider|narrower|brighter|darker|warmer|cooler|quieter|louder)\b/gi, fix: (m) => m[1], why: '比较级前不加 more（more better → better）' },
+        { re: /\bmost\s+(best|worst|biggest|smallest|highest|lowest|fastest|slowest|easiest|hardest|happiest|saddest|longest|shortest|strongest|weakest|youngest|oldest|richest|poorest|nicest|cleanest|safest|cheapest|deepest|widest|brightest|darkest|warmest|coolest|quietest|loudest)\b/gi, fix: (m) => m[1], why: '最高级前不加 most（most best → best）' },
+        { re: /\bvery\s+(better|worse|bigger|smaller|higher|lower|faster|slower|easier|harder|happier|sadder|longer|shorter|stronger|weaker|younger|older|more|less)\b/gi, fix: (m) => 'much ' + m[1], why: '修饰比较级用 much，不用 very' }
     ];
 
-    // Word form errors (using wrong part of speech)
+    // Word form errors (wrong part of speech)
     const wordFormErrors = [
-        { pattern: /\b(very|extremely|quite|rather|fairly)\s+(importance|success|failure|difficulty|possibility|ability|capacity)\b/gi, correction: null, explanation: '副词不能直接修饰名词，应使用形容词形式' },
-        { pattern: /\b(a|an|the|this|that|my|your|his|her|our|their)\s+(beautifully|quickly|slowly|carefully|happily|sadly|angrily)\b/gi, correction: null, explanation: '冠词/代词后应接名词或形容词，不是副词' },
-        { pattern: /\b(become|get|turn|grow)\s+(quickly|slowly|carefully|happily|sadly|angrily|beautifully)\b/gi, correction: null, explanation: '系动词后应接形容词，不是副词' }
+        { re: /\b(very|extremely|quite|rather|fairly)\s+(importance|success|difficulty|possibility|ability|capacity)\b/gi, fix: (m) => m[1] + ' ' + ADJ[m[2].toLowerCase()], why: '副词修饰形容词，不是名词' },
+        { re: /\b(a|an|the|this|that|my|your|his|her|our|their)\s+(beautifully|quickly|slowly|carefully|happily|sadly|angrily)\b/gi, fix: (m) => m[1] + ' ' + ADJ[m[2].toLowerCase()], why: '冠词/代词后接形容词或名词，不是副词' },
+        { re: /\b(become|get|turn|grow|becomes|gets|turns|grows|became|got|turned|grew)\s+(quickly|slowly|carefully|happily|sadly|angrily|beautifully)\b/gi, fix: (m) => m[1] + ' ' + ADJ[m[2].toLowerCase()], why: '系动词后接形容词，不是副词' }
     ];
 
-    // Spelling errors (common mistakes)
+    // Spelling errors (common mistakes, map-driven)
     const spellingErrors = [
-        { pattern: /\b(recieve)\b/gi, correction: 'receive', explanation: '拼写错误：recieve → receive' },
-        { pattern: /\b(belive)\b/gi, correction: 'believe', explanation: '拼写错误：belive → believe' },
-        { pattern: /\b(becouse|becouse|becuse)\b/gi, correction: 'because', explanation: '拼写错误：becouse → because' },
-        { pattern: /\b(wich)\b/gi, correction: 'which', explanation: '拼写错误：wich → which' },
-        { pattern: /\b(thier)\b/gi, correction: 'their', explanation: '拼写错误：thier → their' },
-        { pattern: /\b(freind)\b/gi, correction: 'friend', explanation: '拼写错误：freind → friend' },
-        { pattern: /\b(seperate)\b/gi, correction: 'separate', explanation: '拼写错误：seperate → separate' },
-        { pattern: /\b(definately|definatly)\b/gi, correction: 'definitely', explanation: '拼写错误：definately → definitely' },
-        { pattern: /\b(occured)\b/gi, correction: 'occurred', explanation: '拼写错误：occured → occurred (双写r)' },
-        { pattern: /\b(begining)\b/gi, correction: 'beginning', explanation: '拼写错误：begining → beginning (双写n)' },
-        { pattern: /\b(refered)\b/gi, correction: 'referred', explanation: '拼写错误：refered → referred (双写r)' },
-        { pattern: /\b(prefered)\b/gi, correction: 'preferred', explanation: '拼写错误：prefered → preferred (双写r)' },
-        { pattern: /\b(stoping)\b/gi, correction: 'stopping', explanation: '拼写错误：stoping → stopping (双写p)' },
-        { pattern: /\b(siting)\b/gi, correction: 'sitting', explanation: '拼写错误：siting → sitting (双写t)' },
-        { pattern: /\b(runing)\b/gi, correction: 'running', explanation: '拼写错误：runing → running (双写n)' },
-        { pattern: /\b(swiming)\b/gi, correction: 'swimming', explanation: '拼写错误：swiming → swimming (双写m)' },
-        { pattern: /\b(puting)\b/gi, correction: 'putting', explanation: '拼写错误：puting → putting (双写t)' },
-        { pattern: /\b(geting)\b/gi, correction: 'getting', explanation: '拼写错误：geting → getting (双写t)' },
-        { pattern: /\b(hoping)\b/gi, correction: 'hoping', explanation: '拼写正确' },
-        { pattern: /\b(hopeing)\b/gi, correction: 'hoping', explanation: '拼写错误：hopeing → hoping (去e加ing)' },
-        { pattern: /\b(makeing)\b/gi, correction: 'making', explanation: '拼写错误：makeing → making (去e加ing)' },
-        { pattern: /\b(takeing)\b/gi, correction: 'taking', explanation: '拼写错误：takeing → taking (去e加ing)' },
-        { pattern: /\b(haveing)\b/gi, correction: 'having', explanation: '拼写错误：haveing → having (去e加ing)' },
-        { pattern: /\b(writeing)\b/gi, correction: 'writing', explanation: '拼写错误：writeing → writing (去e加ing)' },
-        { pattern: /\b(driveing)\b/gi, correction: 'driving', explanation: '拼写错误：driveing → driving (去e加ing)' },
-        { pattern: /\b(photoes)\b/gi, correction: 'photos', explanation: 'photo的复数是photos，不是photoes' },
-        { pattern: /\b(pianoes)\b/gi, correction: 'pianos', explanation: 'piano的复数是pianos，不是pianoes' },
-        { pattern: /\b(zeroes)\b/gi, correction: 'zeros', explanation: 'zero的复数是zeros，不是zeroes' },
-        { pattern: /\b(studying)\b/gi, correction: 'studying', explanation: '拼写正确' },
-        { pattern: /\b(studing)\b/gi, correction: 'studying', explanation: '拼写错误：studing → studying (y变i加ing)' },
-        { pattern: /\b(tryed)\b/gi, correction: 'tried', explanation: '拼写错误：tryed → tried (y变i加ed)' },
-        { pattern: /\b(carryed)\b/gi, correction: 'carried', explanation: '拼写错误：carryed → carried (y变i加ed)' },
-        { pattern: /\b(studyed)\b/gi, correction: 'studied', explanation: '拼写错误：studyed → studied (y变i加ed)' }
+        { re: SPELL_RE, fix: (m) => SPELL[m[1].toLowerCase()], why: '拼写错误' }
     ];
 
-    // Sentence structure errors
+    // Sentence structure / punctuation
     const structureErrors = [
-        { pattern: /\bthere\s+(is|are|was|were)\s+\w+\s+(is|are|was|were)\b/gi, correction: null, explanation: 'there be句型错误：不能重复使用be动词' }
+        { re: /\bthere\s+(is|are|was|were)\s+\w+\s+(is|are|was|were)\b/gi, fix: null, why: 'there be 句型不能重复使用 be 动词' },
+        { re: /([,;:])(?=[A-Za-z])/g, fix: (m) => m[1] + ' ', why: '逗号/分号/冒号后应空一格' }
     ];
 
-    // Verb pattern errors (infinitive/gerund mistakes) - only actual errors
+    // Verb pattern errors
     const verbPatternErrors = [
-        // Passive voice: be + base form (wrong) should be be + past participle
-        { pattern: /\b(be|is|are|was|were|been|being)\s+(hold|keep|make|take|give|get|find|see|hear|feel|let|have|do|go|come|bring|send|write|read|speak|tell|ask|show|teach|build|break|choose|draw|drive|eat|fall|fly|forget|grow|hide|know|lead|leave|lend|lie|lose|mean|meet|pay|put|ride|ring|rise|run|say|sell|send|set|shake|shine|shoot|shut|sing|sink|sit|sleep|slide|smell|spell|spend|spill|spit|split|spread|stand|steal|stick|sting|swear|sweep|swim|swing|take|teach|tear|tell|think|throw|understand|wake|wear|win|write)\b(?!ed|en|t)\b/gi, correction: null, explanation: '被动语态错误：be+过去分词，如be held/be kept', validator: (match) => {
-            const parts = match.split(/\s+/);
-            const verb = parts[parts.length - 1];
-            // Check if it's a base form that should be past participle
-            const irregulars = {'hold':'held','keep':'kept','make':'made','take':'taken','give':'given','get':'got','find':'found','see':'seen','hear':'heard','feel':'felt','let':'let','have':'had','do':'done','go':'gone','come':'come','bring':'brought','send':'sent','write':'written','read':'read','speak':'spoken','tell':'told','ask':'asked','show':'shown','teach':'taught','build':'built','break':'broken','choose':'chosen','draw':'drawn','drive':'driven','eat':'eaten','fall':'fallen','fly':'flown','forget':'forgotten','grow':'grown','hide':'hidden','know':'known','lead':'led','leave':'left','lend':'lent','lie':'lain','lose':'lost','mean':'meant','meet':'met','pay':'paid','put':'put','ride':'ridden','ring':'rung','rise':'risen','run':'run','say':'said','sell':'sold','set':'set','shake':'shaken','shine':'shone','shoot':'shot','shut':'shut','sing':'sung','sink':'sunk','sit':'sat','sleep':'slept','slide':'slid','smell':'smelt','spell':'spelt','spend':'spent','spill':'spilt','spit':'spat','split':'split','spread':'spread','stand':'stood','steal':'stolen','stick':'stuck','sting':'stung','swear':'sworn','sweep':'swept','swim':'swum','swing':'swung','take':'taken','teach':'taught','tear':'torn','tell':'told','think':'thought','throw':'thrown','understand':'understood','wake':'woken','wear':'worn','win':'won','write':'written'};
-            return irregulars[verb.toLowerCase()] !== undefined;
-        }},
-        // Parallel structure: to do and doing (wrong)
-        { pattern: /\bto\s+(\w+)\s+and\s+(\w+ing)\b/gi, correction: null, explanation: '平行结构错误：应为to do and do', validator: (match) => true },
-        // Parallel structure: doing and to do (wrong)
-        { pattern: /\b(\w+ing)\s+and\s+to\s+(\w+)\b/gi, correction: null, explanation: '平行结构错误：应为doing and doing', validator: (match) => true },
-        // look forward to + base form (wrong) - should be look forward to doing
-        { pattern: /\b(look|looking)\s+forward\s+to\s+(hear|see|meet|get|receive|know|hear\s+from|see\s+you|meet\s+you)\b/gi, correction: 'looking forward to hearing/seeing/meeting', explanation: 'look forward to后接doing，不是to do', validator: (match) => true },
-        // enjoy/finish/practice + to do (wrong) - should be doing
-        { pattern: /\b(enjoy|finish|practice|consider|suggest|avoid|keep|mind|imagine|delay|risk|miss)\s+to\s+(\w+)\b/gi, correction: null, explanation: '这些动词后接doing，不接to do', validator: (match) => true },
-        // want/need/hope + doing (wrong) - should be to do
-        { pattern: /\b(want|need|hope|wish|expect|decide|plan|agree|choose|learn|prepare|pretend|refuse|seem|manage|offer|promise|fail|afford)\s+(\w+ing)\b/gi, correction: null, explanation: '这些动词后接to do，不接doing', validator: (match) => {
-            const parts = match.split(/\s+/);
-            const verb = parts[parts.length - 1];
-            // Exclude common -ing words that are actually nouns
-            return !['something','anything','nothing','everything','morning','evening','building','meaning','feeling'].includes(verb.toLowerCase());
-        }}
+        // Passive voice: be + base form → be + past participle
+        { re: new RegExp('\\b(be|is|are|was|were|been|being)\\s+(' + Object.keys(PART).join('|') + ')\\b', 'gi'),
+          fix: (m) => m[1] + ' ' + PART[m[2].toLowerCase()],
+          skip: (m) => !PART[m[2].toLowerCase()],
+          why: '被动语态用 be + 过去分词' },
+        // Parallel structure: to do and doing
+        { re: /\bto\s+(\w+)\s+and\s+(\w+ing)\b/gi, fix: null, why: '平行结构：应为 to do and (to) do' },
+        { re: /\b(\w+ing)\s+and\s+to\s+(\w+)\b/gi, fix: null, why: '平行结构：应为 doing and doing' },
+        // look forward to + base verb → doing
+        { re: /\b(look|looking)\s+forward\s+to\s+(hear|see|meet|get|receive|know|visit|join|attend|reply|watch|play|take|make|go|come|have|do|read|write|learn|try|help|share|enjoy|explore|discover|practice|prepare|organize|create|build|discuss|celebrate|welcome|greet|thank|invite|show|tell|ask|answer|explain|describe|introduce|present|perform|sing|dance|draw|paint|cook|clean|plant|grow|collect|exchange|compare|combine|connect|communicate|cooperate|participate)\b/gi,
+          fix: (m) => m[1] + ' forward to ' + gerund(m[2]), why: 'look forward to 后接 doing' }
     ];
 
     // Collect all errors
@@ -1146,55 +1150,46 @@ function checkGrammar(content) {
         ...nonFiniteVerbErrors
     ];
 
-    for (let error of allErrors) {
-        const matches = content.match(error.pattern);
-        if (matches) {
-            for (let match of matches) {
-                // Use validator if available to filter false positives
-                if (error.validator && !error.validator(match)) continue;
+    const prevWord = (idx) => {
+        const parts = content.slice(0, idx).trim().split(/\s+/);
+        return (parts[parts.length - 1] || '').toLowerCase();
+    };
 
-                // Skip if correction is same as match (not a real error)
-                if (error.correction && match.toLowerCase() === error.correction.toLowerCase()) continue;
+    for (const rule of allErrors) {
+        const re = rule.re || rule.pattern;
+        for (const m of content.matchAll(re)) {
+            const matchStr = m[0];
+            if (rule.skip && rule.skip(m, m.index, content, prevWord(m.index))) continue;
+            if (rule.validator && !rule.validator(matchStr, m, m.index, content)) continue;
 
-                // Expand capture-group templates like "an $1" into concrete text.
-                let corrected = error.correction;
-                if (corrected && corrected.indexOf('$1') !== -1) {
-                    try { corrected = match.replace(error.pattern, corrected); } catch (e) { /* keep template */ }
-                }
+            let fixed = null;
+            if (rule.fix) fixed = rule.fix(m, content);
+            else if (rule.correction) fixed = rule.correction.indexOf('$') !== -1 ? matchStr.replace(re, rule.correction) : rule.correction;
 
-                corrections.push({
-                    original: match,
-                    correction: corrected || match,
-                    explanation: error.explanation
-                });
-            }
+            if (fixed != null && fixed === matchStr) continue;
+
+            corrections.push({
+                original: matchStr,
+                correction: (fixed != null && fixed !== '') ? fixed : matchStr,
+                explanation: rule.why || rule.explanation
+            });
         }
     }
 
-    // Check for repeated words
-    const repeatedWords = content.match(/\b(\w+)\s+\1\b/gi);
-    if (repeatedWords) {
-        for (let match of repeatedWords) {
-            const word = match.split(' ')[0];
-            if (!['that', 'had', 'very', 'really', 'quite'].includes(word.toLowerCase())) {
-                corrections.push({
-                    original: match,
-                    correction: word,
-                    explanation: '重复单词错误'
-                });
-            }
+    // Repeated words
+    for (const m of content.matchAll(/\b(\w+)\s+\1\b/gi)) {
+        const w = m[1].toLowerCase();
+        if (!['that', 'had', 'very', 'really', 'quite'].includes(w)) {
+            corrections.push({ original: m[0], correction: m[1], explanation: '重复单词错误' });
         }
     }
 
-    // Remove duplicates (same matched text → keep the first, most specific hit)
+    // De-duplicate by matched text (keep first / most specific)
     const unique = [];
     const seen = new Set();
-    for (let c of corrections) {
+    for (const c of corrections) {
         const key = c.original.toLowerCase().trim();
-        if (!seen.has(key)) {
-            seen.add(key);
-            unique.push(c);
-        }
+        if (!seen.has(key)) { seen.add(key); unique.push(c); }
     }
 
     return unique;
@@ -1263,7 +1258,7 @@ function highlightGrammarErrors(content, corrections) {
 
 // AI Scoring
 // Bump this whenever the scoring engine changes so stored AI scores refresh.
-const SCORING_VERSION = 6;
+const SCORING_VERSION = 7;
 
 // Re-run the current engine over previously AI-scored submissions once per
 // version bump. Teacher-published ('published') scores are left untouched.
