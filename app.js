@@ -1061,7 +1061,7 @@ function showAIResults(submission) {
     if (submission.grammarCorrections && submission.grammarCorrections.length > 0) {
         grammarHTML = `
             <div class="feedback-section" style="margin-top: 1.5rem;">
-                <h4>✏️ 语法修正 / Grammar Corrections</h4>
+                <h4>✏️ 语法修正 / Grammar Corrections (${submission.grammarCorrections.length})</h4>
                 <div class="grammar-corrections">
                     ${submission.grammarCorrections.map(c => `
                         <div class="grammar-item">
@@ -1072,6 +1072,13 @@ function showAIResults(submission) {
                         </div>
                     `).join('')}
                 </div>
+            </div>
+        `;
+    } else {
+        grammarHTML = `
+            <div class="feedback-section" style="margin-top: 1.5rem;">
+                <h4>✏️ 语法修正 / Grammar Corrections</h4>
+                <p style="color: var(--success, #2e7d32); margin-top: 0.5rem;">✓ 未发现明显语法错误，继续保持！/ No obvious grammar errors found. Well done!</p>
             </div>
         `;
     }
@@ -1190,7 +1197,13 @@ function checkGrammar(content) {
         // Lowercase word at the start of a sentence / line / email
         { re: /(?<=^|[.!?]\s+|\n\s*)[a-z][a-z']*/g,
           fix: (m) => cap(m[0]),
-          skip: (m) => m[0].toLowerCase() === 'i' || !!SPELL[m[0].toLowerCase()],
+          skip: (m, idx, content) => {
+              const w = m[0].toLowerCase();
+              if (w === 'i' || SPELL[w]) return true;
+              const before = content.slice(0, idx);
+              if (/(?:(?:[a-zA-Z]\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc)\.)\s*$/i.test(before)) return true;
+              return false;
+          },
           why: '句首单词首字母应大写' }
     ];
 
@@ -2293,7 +2306,7 @@ function viewSubmission(submissionId) {
     if (submission.grammarCorrections && submission.grammarCorrections.length > 0) {
         grammarHTML = `
             <div class="feedback-section" style="margin-top: 1.5rem;">
-                <h4>✏️ 语法修正 / Grammar Corrections</h4>
+                <h4>✏️ 语法修正 / Grammar Corrections (${submission.grammarCorrections.length})</h4>
                 <div class="grammar-corrections">
                     ${submission.grammarCorrections.map(c => `
                         <div class="grammar-item">
@@ -2304,6 +2317,13 @@ function viewSubmission(submissionId) {
                         </div>
                     `).join('')}
                 </div>
+            </div>
+        `;
+    } else {
+        grammarHTML = `
+            <div class="feedback-section" style="margin-top: 1.5rem;">
+                <h4>✏️ 语法修正 / Grammar Corrections</h4>
+                <p style="color: var(--success, #2e7d32); margin-top: 0.5rem;">✓ 未发现明显语法错误，继续保持！/ No obvious grammar errors found. Well done!</p>
             </div>
         `;
     }
